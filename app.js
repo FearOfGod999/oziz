@@ -12,13 +12,25 @@ const main=document.querySelector('main'),N=bank.length
 historyBtn.insertAdjacentHTML('afterbegin',icon('book'))
 setTimeout(()=>document.querySelector('#welcome')?.remove(),2200)
 let state={count:30,questions:true,answers:true,log:[],run:null}
+const storageKey='oziz-module1-v2'
 try{
- const current=localStorage.getItem('oziz-v1-'+N)
- // The original 242 questions keep their IDs and option order.
- Object.assign(state,JSON.parse(current??localStorage.getItem('oziz-v1-242')))
- if(!current&&state.count===242)state.count=N
+ const current=localStorage.getItem(storageKey)
+ if(current) Object.assign(state,JSON.parse(current))
+ else {
+  const previous=localStorage.getItem('oziz-v1-474')
+  const oldSize=previous?474:242
+  Object.assign(state,JSON.parse(previous??localStorage.getItem('oziz-v1-242')))
+  if(state.count===oldSize||state.count>N)state.count=N
+  // Keep the original question and option indices for answers already in progress.
+  for(const item of state.run?.items??[]){
+   if(previousVariants[item.id])item.oldId=item.id
+   item.id=previousIds[item.id]
+  }
+ }
 }catch{}
-const save=()=>{try{localStorage.setItem('oziz-v1-'+N,JSON.stringify(state))}catch{}}
+const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify(state))}catch{}}
+const questionFor=item=>previousVariants[item.oldId]??bank[item.id]
+save()
 let run=state.run,review=false
 const btn=(label,fn,cls='')=>`<button class="${cls}" onclick="${fn}">${label}</button>`
 function popup(html,cls=''){
@@ -53,11 +65,12 @@ function shuffle(a,enabled){
 function start(ids){
  if(document.querySelector('#qty')&&!qty.reportValidity())return
  review=false
+ if(ids)ids=[...new Set(ids)]
  ids=shuffle(ids||bank.map((_,i)=>i),state.questions).slice(0,ids?.length||state.count)
  state.run=run={pos:0,items:ids.map(id=>({id,order:shuffle(bank[id][1].map((_,i)=>i),state.answers)}))}
  show(0)
 }
-const correct=t=>t.pick===bank[t.id][2],wrong=()=>run.items.filter(t=>!correct(t))
+const correct=t=>t.pick===questionFor(t)[2],wrong=()=>run.items.filter(t=>!correct(t))
 function choose(j){
  const t=run.items[run.pos]
  if(t.lock)return
@@ -81,13 +94,13 @@ function advance(){
 }
 function show(i,stay=false){
  run.pos=i;save()
- const {items}=run,t=items[i],[q,o,k]=bank[t.id],n=items.length,answered=items.filter(x=>x.lock).length
+ const {items}=run,t=items[i],[q,o,k]=questionFor(t),n=items.length,answered=items.filter(x=>x.lock).length
  const old=stay?document.querySelector('.grid')?.scrollTop:0
  main.innerHTML=`<section class="quiz"><article class="paper ${stay?'still':''}"><div class="top">Модуль 1 · Вопрос ${i+1} из ${n}${btn(review?'К результату':'Настройки',review?'result()':'home()')}</div>
  <h3>${q}</h3>
  ${t.order.map(j=>`<button data-j="${j}" class="option ${t.lock?(j===k?'good':j===t.pick?'bad':''):j===t.pick?'picked':''}" onclick="choose(${j})" ${t.lock?'disabled':''}><span>${'ABCDEFGHIJK'[j]}</span>${o[j]}${t.lock&&j===k?' ✓':t.lock&&j===t.pick?' ✕':''}</button>`).join('')}
  ${t.lock?'<p role="status">'+(correct(t)?'Верно!':'Ошибка. Правильный ответ — '+ 'ABCDEFGHIJK'[k])+ '</p>':''}
- ${t.lock&&keyNotes[t.id]?'<p class="note">'+keyNotes[t.id]+'</p>':''}
+ ${t.lock&&t.oldId==null&&keyNotes[t.id]?'<p class="note">'+keyNotes[t.id]+'</p>':''}
  <div class="actions"><button onclick="show(${i-1})" ${i?'':'disabled'}>Назад</button>
  <button class="primary" id="check" onclick="advance()" ${t.pick==null?'disabled':''}>${t.lock?review&&i===n-1?'К результату':'Дальше':'Проверить'} ${icon('arrow')}</button></div></article>
  <aside class="paper still"><h2>${icon('layers')}Вопросы</h2><p>Проверено ${answered} из ${n}</p><progress value="${answered}" max="${n}"></progress>
@@ -109,7 +122,7 @@ function result(){
  review=false
  const n=run.items.length,e=wrong().length
  main.innerHTML=`<section class="paper results"><h2>${run.score>=70?'Тест пройден':'Тест не пройден'}</h2><strong>${run.score} / 100</strong><p>Верно ${n-e} из ${n} · Порог 70</p>
- ${e?btn('Повторить ошибки ('+e+')','start(wrong().map(t=>t.id))','primary'):''}
+ ${e?btn('Повторить ошибки ('+new Set(wrong().map(t=>t.id)).size+')','start(wrong().map(t=>t.id))','primary'):''}
  ${btn('Посмотреть ответы','review=true;show(0)')}${btn('Пройти заново','start(run.items.map(t=>t.id))')}${btn('Вернуться к настройкам','setup()')}</section>`
  scrollTo(0,0)
 }
