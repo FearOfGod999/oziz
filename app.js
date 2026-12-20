@@ -12,7 +12,12 @@ const main=document.querySelector('main'),N=bank.length
 historyBtn.insertAdjacentHTML('afterbegin',icon('book'))
 setTimeout(()=>document.querySelector('#welcome')?.remove(),2200)
 let state={count:30,questions:true,answers:true,log:[],run:null}
-try{Object.assign(state,JSON.parse(localStorage.getItem('oziz-v1-'+N)))}catch{}
+try{
+ const current=localStorage.getItem('oziz-v1-'+N)
+ // The original 242 questions keep their IDs and option order.
+ Object.assign(state,JSON.parse(current??localStorage.getItem('oziz-v1-242')))
+ if(!current&&state.count===242)state.count=N
+}catch{}
 const save=()=>{try{localStorage.setItem('oziz-v1-'+N,JSON.stringify(state))}catch{}}
 let run=state.run,review=false
 const btn=(label,fn,cls='')=>`<button class="${cls}" onclick="${fn}">${label}</button>`
@@ -82,6 +87,7 @@ function show(i,stay=false){
  <h3>${q}</h3>
  ${t.order.map(j=>`<button data-j="${j}" class="option ${t.lock?(j===k?'good':j===t.pick?'bad':''):j===t.pick?'picked':''}" onclick="choose(${j})" ${t.lock?'disabled':''}><span>${'ABCDEFGHIJK'[j]}</span>${o[j]}${t.lock&&j===k?' ✓':t.lock&&j===t.pick?' ✕':''}</button>`).join('')}
  ${t.lock?'<p role="status">'+(correct(t)?'Верно!':'Ошибка. Правильный ответ — '+ 'ABCDEFGHIJK'[k])+ '</p>':''}
+ ${t.lock&&keyNotes[t.id]?'<p class="note">'+keyNotes[t.id]+'</p>':''}
  <div class="actions"><button onclick="show(${i-1})" ${i?'':'disabled'}>Назад</button>
  <button class="primary" id="check" onclick="advance()" ${t.pick==null?'disabled':''}>${t.lock?review&&i===n-1?'К результату':'Дальше':'Проверить'} ${icon('arrow')}</button></div></article>
  <aside class="paper still"><h2>${icon('layers')}Вопросы</h2><p>Проверено ${answered} из ${n}</p><progress value="${answered}" max="${n}"></progress>
